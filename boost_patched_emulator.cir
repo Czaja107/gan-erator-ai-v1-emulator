@@ -17,11 +17,11 @@ X§U2 N001 U2_G 0 pGaN_HEMT ;§pnba D)G)S
 .temp 100
 * Default Condition:\nVin=250V  Vout=800V  Io=20A\nfsw=250kHz  Tj=100degC
 * Library below included based on ModelFile attribute of instance X§U3 (C:\Users\ivank\Downloads\dc-dc_boost_pfc_vo=800v_io=20a_ltspice\DC-DC Boost Converter Vo=800V Io=20A\scs320am.asy)
-.lib C:\Users\Czaja\Desktop\MTL Hack\scs320am_ltspice.lib
+.lib C:\Users\Czaja\Desktop\MTL Hack v1_emulator_only\scs320am_ltspice.lib
 * Library below included based on ModelFile attribute of instance X§U2 (C:\Users\ivank\Downloads\dc-dc_boost_pfc_vo=800v_io=20a_ltspice\DC-DC Boost Converter Vo=800V Io=20A\sct4018ke.asy)
-.lib C:\Users\Czaja\Desktop\MTL Hack\gan_hemt_full_emulator.lib
+.lib C:\Users\Czaja\Desktop\MTL Hack v1_emulator_only\gan_hemt_full_emulator.lib
 * Library below included based on ModelFile attribute of instance X§U1 (C:\Users\ivank\Downloads\dc-dc_boost_pfc_vo=800v_io=20a_ltspice\DC-DC Boost Converter Vo=800V Io=20A\PWM-1H.asy)
-.lib C:\Users\Czaja\Desktop\MTL Hack\SS PWM-1H.lib
+.lib C:\Users\Czaja\Desktop\MTL Hack v1_emulator_only\SS PWM-1H.lib
 .meas tran Pin  AVG -I(V1)*V(IN)  FROM 9m TO 10m
 .meas tran Pout AVG V(OUT)*I(R3)  FROM 9m TO 10m
 .meas tran Eff  PARAM 100*Pout/Pin

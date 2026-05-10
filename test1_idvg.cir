@@ -1,7 +1,7 @@
 * TEST 1: IdVg transfer curves
 * Run: python run_tests.py --test 1   OR   F5 then Add Trace: Ix(x1:d)
 * Expect: 10 S-shaped curves, one per VDS
-.lib gan_hemt_full.lib
+.lib gan_hemt_full_emulator.lib
 X1 drain gate 0 pGaN_HEMT
 VDS drain 0 {vds}
 VGS gate  0 0

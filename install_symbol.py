@@ -19,7 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 
 FILES = {
     os.path.join(HERE, "pgan_hemt.asy"):      os.path.join(SYM_DIR, "pgan_hemt.asy"),
-    os.path.join(HERE, "gan_hemt_full.lib"):  os.path.join(SUB_DIR, "pgan_hemt.lib"),
+    os.path.join(HERE, "gan_hemt_full_emulator.lib"):  os.path.join(SUB_DIR, "pgan_hemt.lib"),
 }
 
 def main():

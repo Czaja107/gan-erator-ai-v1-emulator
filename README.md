@@ -1,36 +1,58 @@
-# Sentaurus TCAD → LTspice Pipeline
+# pGaN HEMT Emulator → LTspice Pipeline
 
-Converts Sentaurus TCAD simulation output into a calibrated LTspice subcircuit,
-drops it into a real boost converter circuit, and extracts efficiency.
+Generates a calibrated LTspice subcircuit from a local analytic pGaN HEMT emulator,
+drops it into a real boost converter circuit, and extracts efficiency — no TCAD required,
+runs in seconds.
 
 ## Pipeline Overview
 
 ```
-Sentaurus CSVs  →  sentaurus_to_ltspice_full.py  →  gan_hemt_full.lib
-                                                          ↓
-boost_original.net  →  patch_circuit.py  →  boost_patched.cir
-boost_original.asc  →  patch_schematic.py  →  boost_pgan.asc
-                                                          ↓
+pgan_hemt_emulator.py  →  emulator_data/ CSVs
+                                   ↓
+              sentaurus_to_ltspice_full.py  →  gan_hemt_full_emulator.lib
+                                                         ↓
+boost_original.net  →  patch_circuit.py  →  boost_patched_emulator.cir
+boost_original.asc  →  patch_schematic.py  →  boost_original_pgan.asc  (optional)
+                                                         ↓
                         measure_efficiency.py  →  Eff, Vout, Pin, Pout
 ```
 
 ## Quick Start
 
 ```bash
-# 1. Generate LTspice model from Sentaurus CSVs
-python sentaurus_to_ltspice_full.py --idvg-dir 123 --output gan_hemt_full.lib
+# Run the full pipeline with default geometry
+python main_emulator.py
+
+# Try a wider device
+python main_emulator.py --W-mm 2.0
+
+# Random-search 300 geometries, pick the best
+python main_emulator.py --best-of 300
+
+# Skip LTspice steps (pure Python, fast)
+python main_emulator.py --skip-tests --skip-efficiency --no-plot
+```
+
+### Manual steps (if running scripts individually)
+
+```bash
+# 1. Generate emulator CSVs + LTspice model
+python pgan_hemt_emulator.py          # (used internally by main_emulator.py)
+python sentaurus_to_ltspice_full.py \
+  --idvg-dir emulator_data/idvg \
+  --output gan_hemt_full_emulator.lib
 
 # 2. Patch the circuit (netlist)
 python patch_circuit.py \
   --input boost_original.net \
-  --model SCT4018KE --lib gan_hemt_full.lib \
+  --model SCT4018KE --lib gan_hemt_full_emulator.lib \
   --subckt pGaN_HEMT --replace-lib sct4018ke_ltspice.lib \
   --fix-libs --add-meas --tstart 9m --tend 10m \
-  --out boost_patched.cir
+  --out boost_patched_emulator.cir
 
 # 3. Run simulation + extract efficiency
 python measure_efficiency.py \
-  --circuit boost_patched.cir \
+  --circuit boost_patched_emulator.cir \
   --vin "V(in)" --vout "V(out)" --iin "I(V1)" --iout "I(R3)" \
   --tstart 9m --tend 10m
 
@@ -38,69 +60,67 @@ python measure_efficiency.py \
 python patch_schematic.py \
   --input boost_original.asc \
   --old-sym sct4018ke --new-sym pgan_hemt \
-  --spiceline "W=1000" --out boost_pgan.asc
+  --spiceline "W=1" --out boost_original_pgan.asc
 
 # 5. (Optional) Install pGaN_HEMT as native LTspice component
 python install_symbol.py
 ```
 
-## Results (current run)
+## Emulator Results (default geometry)
 
-| Parameter | Value |
-|-----------|-------|
-| Vin       | 1.5 V |
-| Vout      | 4.80 V (target 4.8 V) |
-| Iout      | 120 mA (target 120 mA) |
-| Efficiency | **79.85 %** |
-| Device     | pGaN_HEMT W=1000 |
-| fsw        | 250 kHz |
+| Parameter  | Value                        |
+|------------|------------------------------|
+| W          | 1.0 mm                       |
+| Lg         | 0.5 µm                       |
+| Lgd        | 4.0 µm                       |
+| Field plate | 1.0 µm                      |
+| t\_pGaN    | 70 nm                        |
+| t\_AlGaN   | 15 nm                        |
+| Vth        | 1.6 V                        |
+| Ron        | 1600 mΩ                      |
+| Vbr        | 133 V                        |
+| Eff (est.) | **96.0 %** (analytic, Pout=0.576 W) |
 
 ## Scripts
 
 | Script | What it does |
 |--------|-------------|
-| `sentaurus_to_ltspice_full.py` | Reads Sentaurus CSVs, builds full `.SUBCKT` with 2D drain current table, capacitances, body diode, gate leakage |
-| `patch_circuit.py` | Swaps a transistor model in any `.net`/`.cir` netlist (handles both M-element MOSFETs and X-element subcircuits) |
+| `main_emulator.py` | End-to-end pipeline runner — emulator → lib → patched circuit |
+| `pgan_hemt_emulator.py` | Analytic pGaN HEMT device model; outputs Id/Vg, Id/Vd, CV curves and converter metrics |
+| `sentaurus_to_ltspice_full.py` | Reads device CSVs, builds full `.SUBCKT` with 2D drain current table, capacitances, body diode, gate leakage |
+| `patch_circuit.py` | Swaps a transistor model in any `.net`/`.cir` netlist |
 | `patch_schematic.py` | Swaps a symbol in a `.asc` LTspice schematic |
-| `measure_efficiency.py` | Runs LTspice in batch mode, parses waveforms, computes Pin/Pout/Eff, plots full timescale + zoomed switching cycles |
-| `install_symbol.py` | Copies `pgan_hemt.asy` and `gan_hemt_full.lib` into LTspice's library so the component appears in the picker |
-| `plot_comparison.py` | Visual comparison: LTspice model vs raw Sentaurus data vs smoothed data |
-| `run_tests.py` | Autonomous test suite — 5 device-level tests (IdVg, IdVd, body diode, transient, Rds,on) |
+| `install_symbol.py` | Copies `pgan_hemt.asy` and `gan_hemt_full_emulator.lib` into LTspice's library |
+| `measure_efficiency.py` | Runs LTspice in batch mode, parses waveforms, computes Pin/Pout/Eff |
+| `run_tests.py` | 5-test device-level validation suite (IdVg, IdVd, body diode, transient, Rds,on) |
 
-## Model Details (`gan_hemt_full.lib`)
+## Model Details (`gan_hemt_full_emulator.lib`)
 
 - **Subcircuit**: `pGaN_HEMT D G S PARAMS: W=1`
-- **W parameter**: device width multiplier — scales drain current only (not capacitances)
-  - W=1 → raw Sentaurus slice (~1 µm width, µA-scale current)
-  - W=1000 → ~1 mm device, suitable for 120 mA load
-- **2D current table**: 10 VDS slices (0.1–7 V) × ~160 VGS points each
-- **Capacitances**: analytical fallbacks (CGS/CGD/CDS) — replace with `--cgs-csv` etc.
+- **W parameter**: device width multiplier — scales drain current (not capacitances)
+- **2D current table**: 7 VDS slices × 181 VGS points each (generated by emulator)
+- **Capacitances**: CGS, CGD, CDS from emulator analytic model
+- **Qoss**: integrated from Coss = Cgd + Cds
 - **Body diode**: IS=1nA, N=2, RS=50mΩ
-- **Linear extrapolation**: ID → 0 as VDS → 0 (prevents clamp artifact at turn-on)
+- **Breakdown**: emulator leakage model with exponential avalanche onset
 
-## Sentaurus Data (`123/`)
+## Geometry Arguments (`main_emulator.py`)
 
-10 IdVg CSV files, one per VDS bias point:
-
-| File | VDS |
-|------|-----|
-| `10nm_idvg_0.1.csv` | 0.1 V |
-| `10nm_idvg_0.4.csv` | 0.4 V |
-| ... | ... |
-| `10nm_idvg_7.csv` | 7.0 V |
-
-Format: 2-column CSV with header row — `VGS (V), ID (A)`.
-
-## Autolab (closed-loop automation)
-
-See `autolab/` — orchestrator that:
-1. Launches Sentaurus on MIT remote (eecscad01.mit.edu via plink)
-2. Pulls CSVs back, runs this pipeline
-3. Passes results to autoresearch software
-4. Receives new TCAD parameters, loops
+| Argument | Default | Description |
+|----------|---------|-------------|
+| `--W-mm` | 1.0 | Device width [mm] |
+| `--Lg-um` | 0.5 | Gate length [µm] |
+| `--Lgd-um` | 4.0 | Gate-drain spacing [µm] |
+| `--field-plate-um` | 1.0 | Field plate length [µm] |
+| `--t-pgan-nm` | 70.0 | p-GaN gate thickness [nm] |
+| `--t-algan-nm` | 15.0 | AlGaN barrier thickness [nm] |
+| `--best-of N` | 1 | Random-search N geometries, use best |
+| `--vg-drive` | 6.0 | Gate drive voltage [V] |
 
 ## LTspice Path
 
+Scripts expect LTspice at:
 ```
-C:\Users\ivank\AppData\Local\Programs\ADI\LTspice\LTspice.exe
+C:\Program Files\ADI\LTspice\LTspice.exe
 ```
+Override by setting the `LTSPICE_EXE` environment variable or editing the constant at the top of each script.
